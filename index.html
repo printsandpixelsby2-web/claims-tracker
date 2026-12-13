@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" id="tc" content="#0f5e63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Claims">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Claims Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Lexend:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, chatty, big-thumbed — a helper for someone selling to friends on WhatsApp
+   IDEA: a bead tray: each lady is a little dish, her claims are the beads in it, the total is on the lid
+   PICTURE: the live "everyone owes" board at the top, then the quick claim form, then each lady's dish
+   COLOUR and TYPE: deep teal tray, coral bead accent, white paper; Fredoka titles, Lexend body
+   LAYOUT: one column; sticky header; bottom sheets for a lady's claims, checkout and settings */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1718);--card:light-dark(#f1f7f6,#162526);--ink:light-dark(#122022,#ecf4f3);
+--soft:light-dark(#5b6d6f,#9fb3b4);--line:light-dark(#dbe7e5,#284041);
+--teal:#0f5e63;--coral:#ff6f59;--onMain:#fff;--onAcc:#fff;--cord:light-dark(#d8432d,#ff8a77);--ok:light-dark(#1d7a4c,#4fc98c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Lexend,system-ui,sans-serif;overflow-x:clip;padding-bottom:40px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--teal);color:var(--onMain);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.top h1{font:600 23px/1.05 Fredoka,sans-serif;margin:0;flex:1}
+.top small{display:block;font:400 13px Lexend,sans-serif;opacity:.85;margin-top:3px}
+.ib{background:color-mix(in srgb,var(--onMain) 16%,transparent);border:0;color:var(--onMain);border-radius:12px;width:46px;height:46px;display:grid;place-items:center}
+.ib svg{width:24px;height:24px}
+main{max-width:640px;margin:0 auto;padding:4px 14px}
+.board{background:var(--teal);color:var(--onMain);border-radius:0 0 22px 22px;margin:0 -14px;padding:6px 18px 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:relative;overflow:hidden}
+.board div{position:relative}
+.board small{display:block;font-size:13px;opacity:.8}
+.board strong{font:600 clamp(20px,6vw,28px)/1.1 Fredoka,sans-serif;white-space:nowrap}
+.board .owe strong{text-decoration:underline;text-decoration-color:var(--coral);text-decoration-thickness:4px;text-underline-offset:6px}
+.beads{position:absolute;right:-6px;bottom:-14px;width:120px;height:60px;opacity:.3;pointer-events:none}
+.copyall{grid-column:1/-1;justify-self:start;background:color-mix(in srgb,var(--onMain) 16%,transparent);border:0;color:var(--onMain);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:500;margin-top:4px}
+h2{font:600 22px/1.1 Fredoka,sans-serif;margin:24px 0 8px}
+.card{background:var(--card);border-radius:18px;padding:14px;margin:12px 0}
+label.f{display:block;font-weight:500;font-size:14px;color:var(--soft);margin:8px 0 4px}
+input.t{width:100%;font-size:18px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+input.t:focus,textarea:focus{border-color:var(--coral);outline:none}
+textarea{width:100%;font-size:16px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+.g2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px}
+.big{border:0;border-radius:16px;background:var(--coral);color:var(--onAcc);font-weight:600;font-size:19px;height:56px;width:100%;margin-top:12px}
+.ghost{border:2px solid var(--line);background:transparent;border-radius:14px;min-height:50px;padding:0 16px;font-weight:600;font-size:16px;width:100%}
+.ghost.warn{color:var(--cord)}
+.search{margin:4px 0 6px}
+.lady{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:0;border-radius:16px;padding:12px 14px;margin:8px 0}
+.dot{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font:600 19px Fredoka,sans-serif;color:var(--onMain);background:var(--teal)}
+.lady.paid .dot{background:var(--ok)}
+.lady .nm{flex:1;font-weight:600;font-size:18px}
+.lady .nm span{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+.lady .amt{text-align:right;font:600 20px Fredoka,sans-serif;white-space:nowrap}
+.lady .amt span{display:block;font:500 12px Lexend,sans-serif;color:var(--cord)}
+.lady.paid .amt span{color:var(--ok)}
+.empty{color:var(--soft);text-align:center;padding:18px 0}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+.pane{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.pane h3{font:600 26px/1.1 Fredoka,sans-serif;margin:0;color:var(--teal)}
+.pane h3{color:light-dark(color-mix(in srgb,var(--teal) 85%,#000),color-mix(in srgb,var(--teal) 45%,#fff))}
+.ph{display:flex;align-items:flex-start;gap:10px}
+.ph>div{flex:1}
+.x{border:0;background:var(--card);border-radius:12px;width:44px;height:44px;font-size:22px;flex:none}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item .d{flex:1}
+.item .d small{display:block;color:var(--soft);font-size:13px}
+.item .p{font-weight:600;white-space:nowrap}
+.del{border:0;background:transparent;color:var(--soft);width:44px;height:44px;border-radius:10px;font-size:15px}
+.del.arm{background:var(--cord);color:#fff;width:auto;padding:0 10px}
+.tot{display:flex;justify-content:space-between;font:600 24px Fredoka,sans-serif;padding:12px 0 4px}
+.btns{display:grid;gap:10px;margin-top:12px}
+.pays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pays button{min-height:52px;border-radius:14px;border:0;background:var(--ok);color:#fff;font-weight:600;font-size:15px}
+.ticket{background:var(--card);border-radius:14px;padding:14px;white-space:pre-wrap;font-size:16px;margin:12px 0}
+.note{font-size:14px;color:var(--soft)}
+.badge{display:inline-block;background:var(--ok);color:#fff;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;margin-top:6px}
+.logo{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#fff;flex:none;display:none}
+.logo.on{display:block}
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 4px}
+.sw button{height:58px;border-radius:14px;border:3px solid transparent;padding:0;overflow:hidden;display:grid;grid-template-columns:2fr 1fr}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.sw i{display:block;height:100%}
+.picks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.picks label{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:8px 10px;font-size:15px;font-weight:500}
+.picks input{width:46px;height:40px;border:0;padding:0;background:none;flex:none}
+.logorow{display:flex;align-items:center;gap:12px;margin-top:6px}
+.logorow img{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--card);flex:none}
+.filebtn{position:relative;overflow:hidden;display:grid;place-items:center}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.install{display:none;align-items:center;gap:12px;background:var(--card);border:2px solid var(--coral);border-radius:16px;padding:12px 14px;margin:14px 0 0}
+.install.on{display:flex}
+.install p{margin:0;flex:1;font-size:15px}
+.install button{border:0;border-radius:12px;background:var(--coral);color:var(--onAcc);font-weight:600;font-size:16px;height:48px;padding:0 16px;flex:none}
+.ios{display:none;background:var(--card);border:2px solid var(--coral);border-radius:16px;padding:12px 14px;margin:14px 0 0;font-size:15px}
+.ios.on{display:block}
+.ios b{display:block;font-size:16px;margin-bottom:4px}
+.ios svg{width:20px;height:20px;vertical-align:-4px;margin:0 2px}
+.ios .row{display:flex;justify-content:flex-end;margin-top:6px}
+.ios .row button{border:0;background:transparent;color:var(--soft);font-weight:600;min-height:44px;padding:0 6px}
+.bk{display:none;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:12px 14px;margin:18px 0 0}
+.bk.on{display:flex}
+.bk p{margin:0;flex:1;font-size:15px}
+.bk button{border:0;border-radius:12px;background:var(--teal);color:var(--onMain);font-weight:600;height:48px;padding:0 14px;flex:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img class="logo" id="logo" alt="">
+  <h1 id="shopName">My Claims<small id="sub">Beads, charms &amp; more</small></h1>
+  <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+</header>
+
+<main>
+  <section class="board" aria-label="Totals">
+    <svg class="beads" viewBox="0 0 120 60"><path d="M0 10 Q60 70 120 10" fill="none" style="stroke:var(--onMain)" stroke-width="1.5"/><g style="fill:var(--coral)"><circle cx="14" cy="22" r="7"/><circle cx="38" cy="36" r="8"/><circle cx="64" cy="40" r="8"/><circle cx="90" cy="33" r="7"/><circle cx="110" cy="20" r="6"/></g></svg>
+    <div><small>All claims</small><strong id="tAll">$0.00</strong></div>
+    <div><small>Paid</small><strong id="tPaid">$0.00</strong></div>
+    <div class="owe"><small>Still owed</small><strong id="tOwe">$0.00</strong></div>
+    <button class="copyall" id="copyAll">Copy who still owes</button>
+  </section>
+
+  <div class="ios" id="ios"><b>Put this app on your iPhone</b>Tap the Share button <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v8h14v-8"/></svg> at the bottom of Safari, then <b style="display:inline;font-size:15px">Add to Home Screen</b>. Open the app from your home screen before adding claims, so they stay in the app.<div class="row"><button id="iosHide" type="button">Got it</button></div></div>
+  <div class="install" id="install"><p><b>Install this app</b><br>Put it on your phone like a normal app.</p><button id="installBtn" type="button">Install</button></div>
+  <h2>Add a claim</h2>
+  <form class="card" id="addForm" autocomplete="off">
+    <label class="f" for="who">Who claimed it?</label>
+    <input class="t" id="who" list="names" placeholder="Her name" enterkeyhint="next">
+    <datalist id="names"></datalist>
+    <div class="g2">
+      <div><label class="f" for="what">Item (optional)</label><input class="t" id="what" placeholder="Pink charm" enterkeyhint="next"></div>
+      <div><label class="f" for="price">Price</label><input class="t" id="price" inputmode="decimal" placeholder="0.00" enterkeyhint="done"></div>
+    </div>
+    <button class="big" type="submit">+ Add claim</button>
+  </form>
+
+  <h2 id="listTitle">Ladies</h2>
+  <input class="t search" id="find" placeholder="Find a name…" aria-label="Find a name">
+  <div id="owing"></div>
+  <h2 id="paidTitle" style="display:none">Paid</h2>
+  <div id="paidList"></div>
+  <div class="bk" id="bk"><p><b>Keep your claims safe</b><br><span id="bkMsg">Save a backup copy now and then.</span></p><button id="bkBtn" type="button">Save backup</button></div>
+</main>
+
+<!-- One lady -->
+<div class="sheet" id="ladySheet"><div class="pane">
+  <div class="ph"><div><h3 id="lName"></h3><div id="lBadge"></div></div><button class="x" data-close="ladySheet" aria-label="Close">×</button></div>
+  <div id="lItems"></div>
+  <div class="tot"><span>Total</span><span id="lTotal"></span></div>
+  <form id="lAdd" class="g2" autocomplete="off" style="margin-top:6px">
+    <input class="t" id="lWhat" placeholder="Add item">
+    <input class="t" id="lPrice" inputmode="decimal" placeholder="Price">
+    <button class="ghost" type="submit" style="grid-column:1/-1">+ Add to her claims</button>
+  </form>
+  <div class="btns">
+    <button class="big" id="checkoutBtn">Check out</button>
+    <button class="ghost" id="renameBtn">Change her name</button>
+    <button class="ghost warn" id="delLady">Remove her and her claims</button>
+  </div>
+</div></div>
+
+<!-- Checkout -->
+<div class="sheet" id="coSheet"><div class="pane">
+  <div class="ph"><div><h3>Check out</h3><div class="note">Send her this message, then mark it paid when the money arrives.</div></div><button class="x" data-close="coSheet" aria-label="Close">×</button></div>
+  <div class="ticket" id="coText"></div>
+  <div class="btns">
+    <button class="ghost" id="coCopy">Copy message for WhatsApp</button>
+    <div id="coPayWrap"><div class="note" style="margin-bottom:6px">She paid with:</div>
+      <div class="pays"><button data-pay="Cash">Cash</button><button data-pay="Transfer">Transfer</button><button data-pay="Other">Other</button></div></div>
+    <button class="ghost" id="coUnpay" style="display:none">Mark as not paid</button>
+  </div>
+</div></div>
+
+<!-- Settings -->
+<div class="sheet" id="setSheet"><div class="pane">
+  <div class="ph"><div><h3>Settings</h3></div><button class="x" data-close="setSheet" aria-label="Close">×</button></div>
+  <label class="f" for="sShop">Your shop name</label><input class="t" id="sShop" placeholder="My Claims">
+  <label class="f" for="sCur">Money sign</label><input class="t" id="sCur" placeholder="$" style="max-width:120px">
+  <label class="f" for="sPay">How to pay you (added to every checkout message)</label>
+  <textarea id="sPay" rows="3" placeholder="Pay by transfer to … or cash on delivery"></textarea>
+  <label class="f" style="margin-top:16px">Colors (tap one)</label>
+  <div class="sw" id="sw"></div>
+  <div class="picks">
+    <label>Main <input type="color" id="cMain" aria-label="Main color"></label>
+    <label>Buttons <input type="color" id="cAcc" aria-label="Button color"></label>
+  </div>
+  <label class="f" style="margin-top:16px">Your logo (optional)</label>
+  <div class="logorow">
+    <img id="logoPrev" alt="">
+    <div style="flex:1;display:grid;gap:8px">
+      <label class="ghost filebtn">Choose a picture<input type="file" id="logoFile" accept="image/*"></label>
+      <button class="ghost warn" id="logoDel" type="button">Remove logo</button>
+    </div>
+  </div>
+  <label class="f" style="margin-top:18px">Backup</label>
+  <p class="note" style="margin:0 0 8px" id="bkInfo">Your claims are saved on this phone. A backup copy keeps them safe if the phone is lost or changed.</p>
+  <div class="btns" style="margin-top:0">
+    <button class="ghost" id="bkSave" type="button">Save a backup copy</button>
+    <label class="ghost filebtn">Restore from a backup<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label>
+  </div>
+  <p class="note">Tip: send the backup file to yourself on WhatsApp or save it to Google Drive or iCloud.</p>
+  <div class="btns">
+    <button class="big" id="sSave">Save</button>
+    <button class="ghost" id="clearPaid">Remove ladies who already paid</button>
+    <button class="ghost warn" id="wipe">Start a new sale (delete everything)</button>
+  </div>
+
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.getElementById(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='claims_v1';
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db)db={shop:'',cur:'$',payInfo:'',buyers:[]};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const num=v=>{const n=parseFloat(String(v).replace(/[^0-9.,-]/g,'').replace(',','.'));return isNaN(n)?NaN:n};
+const money=n=>(db.cur||'$')+(Math.round(n*100)/100).toFixed(2);
+const tot=b=>b.items.reduce((a,i)=>a+i.price,0);
+const find=name=>db.buyers.find(b=>b.name.trim().toLowerCase()===name.trim().toLowerCase());
+let current=null;
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2000)}
+const open=id=>$(id).classList.add('open'),close=id=>$(id).classList.remove('open');
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)s.classList.remove('open')}));
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>close(b.dataset.close));
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);toast('Copied! Paste it in WhatsApp')}
+  catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied!')}catch(_){toast('Could not copy')}ta.remove()}
+}
+// tap-twice confirm, no pop-ups
+function confirmTap(btn,label,fn){
+  if(btn.dataset.arm){fn();return}
+  const old=btn.textContent;btn.dataset.arm=1;btn.textContent=label;
+  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.arm;btn.textContent=old}},3000);
+}
+
+function render(){
+  $('shopName').firstChild.textContent=db.shop||'My Claims';
+  let all=0,paid=0;db.buyers.forEach(b=>{const t=tot(b);all+=t;if(b.paid)paid+=t});
+  $('tAll').textContent=money(all);$('tPaid').textContent=money(paid);$('tOwe').textContent=money(all-paid);
+  $('sub').textContent=db.buyers.length?`${db.buyers.length} lad${db.buyers.length>1?'ies':'y'} · ${db.buyers.reduce((a,b)=>a+b.items.length,0)} claims`:'Beads, charms & more';
+  $('names').innerHTML=db.buyers.map(b=>`<option value="${esc(b.name)}">`).join('');
+  const q=$('find').value.trim().toLowerCase();
+  const list=db.buyers.filter(b=>!q||b.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  const row=b=>`<button class="lady${b.paid?' paid':''}" data-id="${b.id}"><span class="dot">${esc(b.name.trim().charAt(0).toUpperCase()||'?')}</span><span class="nm">${esc(b.name)}<span>${b.items.length} item${b.items.length===1?'':'s'}</span></span><span class="amt">${money(tot(b))}<span>${b.paid?'Paid'+(b.method?' · '+esc(b.method):''):'Owes'}</span></span></button>`;
+  const owing=list.filter(b=>!b.paid),pd=list.filter(b=>b.paid);
+  $('owing').innerHTML=owing.length?owing.map(row).join(''):`<div class="empty">${db.buyers.length?(q?'No one by that name.':'Everyone has paid!'):'No claims yet. Add the first one above.'}</div>`;
+  $('paidTitle').style.display=pd.length?'':'none';
+  $('paidList').innerHTML=pd.map(row).join('');
+  $('find').style.display=db.buyers.length>5?'':'none';
+  save();
+}
+document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('.lady');if(b)openLady(b.dataset.id)});
+$('find').addEventListener('input',render);
+
+function addClaim(buyer,desc,price){
+  buyer.items.push({id:uid(),desc:desc.trim(),price});
+  if(buyer.paid){buyer.paid=false;buyer.method='';toast(`${buyer.name} had paid. New claim added, so she owes again.`)}
+}
+$('addForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=$('who').value.trim(),price=num($('price').value);
+  if(!name){toast('Type her name first');$('who').focus();return}
+  if(isNaN(price)){toast('Type the price');$('price').focus();return}
+  let b=find(name);if(!b){b={id:uid(),name,items:[],paid:false,method:''};db.buyers.push(b)}
+  const wasPaid=b.paid;addClaim(b,$('what').value,price);
+  $('what').value='';$('price').value='';$('who').value='';
+  render();if(!wasPaid)toast(`Added to ${b.name}. Her total: ${money(tot(b))}`);
+  $('who').focus();
+});
+
+function openLady(id){current=db.buyers.find(b=>b.id===id);if(!current)return;drawLady();open('ladySheet')}
+function drawLady(){
+  const b=current;
+  $('lName').textContent=b.name;
+  $('lBadge').innerHTML=b.paid?`<span class="badge">Paid${b.method?' · '+esc(b.method):''}</span>`:'';
+  $('lItems').innerHTML=b.items.length?b.items.map((it,i)=>`<div class="item"><div class="d">${esc(it.desc||'Item '+(i+1))}</div><div class="p">${money(it.price)}</div><button class="del" data-del="${it.id}" aria-label="Remove item">✕</button></div>`).join(''):'<div class="empty">No claims yet.</div>';
+  $('lTotal').textContent=money(tot(b));
+  $('lItems').querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{
+    if(!btn.classList.contains('arm')){btn.classList.add('arm');btn.textContent='Remove?';setTimeout(()=>{if(btn.isConnected){btn.classList.remove('arm');btn.textContent='✕'}},3000);return}
+    b.items=b.items.filter(x=>x.id!==btn.dataset.del);drawLady();render();
+  });
+}
+$('lAdd').addEventListener('submit',e=>{
+  e.preventDefault();const p=num($('lPrice').value);
+  if(isNaN(p)){toast('Type the price');$('lPrice').focus();return}
+  addClaim(current,$('lWhat').value,p);$('lWhat').value='';$('lPrice').value='';drawLady();render();
+});
+$('renameBtn').onclick=()=>{
+  const wrap=$('lName');const inp=document.createElement('input');inp.className='t';inp.value=current.name;
+  wrap.replaceWith(inp);inp.focus();
+  const done=()=>{const v=inp.value.trim();const other=v&&find(v);
+    if(v&&(!other||other===current))current.name=v;else if(other&&other!==current)toast('Someone already has that name');
+    inp.replaceWith(wrap);drawLady();render()};
+  inp.addEventListener('blur',done);inp.addEventListener('keydown',e=>{if(e.key==='Enter')inp.blur()});
+};
+$('delLady').onclick=()=>confirmTap($('delLady'),'Tap again to remove her',()=>{
+  db.buyers=db.buyers.filter(b=>b!==current);close('ladySheet');render();toast('Removed');
+  $('delLady').textContent='Remove her and her claims';delete $('delLady').dataset.arm;
+});
+
+function message(b){
+  let t=`Hi ${b.name}! Here are your claims`+(db.shop?` from ${db.shop}`:'')+':\n\n';
+  t+=b.items.map((it,i)=>`- ${it.desc||'Item '+(i+1)}: ${money(it.price)}`).join('\n');
+  t+=`\n\nTotal: ${money(tot(b))}`;
+  if(b.paid)t+='\nPaid. Thank you!';
+  else if(db.payInfo.trim())t+='\n\n'+db.payInfo.trim();
+  if(!b.paid)t+='\n\nThank you!';
+  return t;
+}
+$('checkoutBtn').onclick=()=>{
+  if(!current.items.length){toast('She has no claims yet');return}
+  drawCheckout();open('coSheet');
+};
+function drawCheckout(){
+  $('coText').textContent=message(current);
+  $('coPayWrap').style.display=current.paid?'none':'';
+  $('coUnpay').style.display=current.paid?'':'none';
+}
+$('coCopy').onclick=()=>copy(message(current));
+document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
+  current.paid=true;current.method=b.dataset.pay;current.paidAt=Date.now();
+  render();drawLady();close('coSheet');close('ladySheet');toast(`${current.name} paid ${money(tot(current))}`);
+});
+$('coUnpay').onclick=()=>{current.paid=false;current.method='';render();drawLady();drawCheckout()};
+
+$('copyAll').onclick=()=>{
+  const ow=db.buyers.filter(b=>!b.paid&&b.items.length).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!ow.length){toast('Nobody owes anything');return}
+  copy(`Still owed${db.shop?' – '+db.shop:''}:\n`+ow.map(b=>`${b.name}: ${money(tot(b))}`).join('\n')+`\n\nTotal: ${money(ow.reduce((a,b)=>a+tot(b),0))}`);
+};
+
+$('setBtn').onclick=()=>{$('sShop').value=db.shop;$('sCur').value=db.cur;$('sPay').value=db.payInfo;open('setSheet')};
+$('sSave').onclick=()=>{db.shop=$('sShop').value.trim();db.cur=$('sCur').value.trim()||'$';db.payInfo=$('sPay').value;render();close('setSheet');toast('Saved')};
+$('clearPaid').onclick=()=>confirmTap($('clearPaid'),'Tap again to remove paid ladies',()=>{
+  const n=db.buyers.filter(b=>b.paid).length;db.buyers=db.buyers.filter(b=>!b.paid);render();close('setSheet');toast(`Removed ${n}`);
+  $('clearPaid').textContent='Remove ladies who already paid';delete $('clearPaid').dataset.arm;
+});
+$('wipe').onclick=()=>confirmTap($('wipe'),'Tap again to delete everything',()=>{
+  db.buyers=[];render();close('setSheet');toast('Fresh start');
+  $('wipe').textContent='Start a new sale (delete everything)';delete $('wipe').dataset.arm;
+});
+
+
+// ---- colors & logo ----
+const THEMES=[['#0f5e63','#ff6f59'],['#b83b6b','#f6a5c0'],['#1f3a68','#e9b949'],['#2f6b3a','#f28c38'],['#5a3e8c','#f4b6c2'],['#111111','#ff5fa2'],['#2a7fb8','#ffd166'],['#8a4b2a','#e8c39e']];
+if(!db.main){db.main=THEMES[0][0];db.acc=THEMES[0][1]}
+const lum=h=>{const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const onC=h=>lum(h)>.42?'#122022':'#ffffff';
+function applyTheme(){
+  const r=document.documentElement.style;
+  r.setProperty('--teal',db.main);r.setProperty('--coral',db.acc);
+  r.setProperty('--onMain',onC(db.main));r.setProperty('--onAcc',onC(db.acc));
+  $('tc').setAttribute('content',db.main);
+  const l=$('logo');if(db.logo){l.src=db.logo;l.classList.add('on')}else{l.removeAttribute('src');l.classList.remove('on')}
+}
+function drawTheme(){
+  $('sw').innerHTML=THEMES.map(([m,a],i)=>`<button type="button" data-t="${i}" aria-label="Color set ${i+1}" aria-pressed="${m===db.main&&a===db.acc}"><i style="background:${m}"></i><i style="background:${a}"></i></button>`).join('');
+  $('cMain').value=db.main;$('cAcc').value=db.acc;
+  const pv=$('logoPrev');if(db.logo)pv.src=db.logo;else pv.removeAttribute('src');
+  $('logoDel').style.display=db.logo?'':'none';
+}
+$('sw').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;[db.main,db.acc]=THEMES[Number(b.dataset.t)];applyTheme();drawTheme();save()});
+$('cMain').addEventListener('input',e=>{db.main=e.target.value;applyTheme();save()});
+$('cAcc').addEventListener('input',e=>{db.acc=e.target.value;applyTheme();save()});
+$('cMain').addEventListener('change',drawTheme);$('cAcc').addEventListener('change',drawTheme);
+$('logoFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{const img=new Image();img.onload=()=>{
+    const m=320,k=Math.min(1,m/Math.max(img.width,img.height)),cv=document.createElement('canvas');
+    cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    const old=db.logo;db.logo=cv.toDataURL('image/png');
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(err){db.logo=old;toast('That picture is too big. Try another one.');return}
+    applyTheme();drawTheme();toast('Logo added');
+  };img.onerror=()=>toast('Could not open that picture');img.src=rd.result};
+  rd.readAsDataURL(f);e.target.value='';
+});
+$('logoDel').onclick=()=>{delete db.logo;applyTheme();drawTheme();save();toast('Logo removed')};
+$('setBtn').addEventListener('click',drawTheme);
+applyTheme();
+
+
+// ---- install as an app ----
+let deferred=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('install').classList.add('on')});
+$('installBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('install').classList.remove('on')};
+window.addEventListener('appinstalled',()=>{$('install').classList.remove('on');toast('Installed! Look for "Claims" on your phone')});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+
+// ---- keep data safe ----
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+const dstr=d=>new Date(d).toLocaleDateString();
+function drawBackup(){
+  const n=db.buyers.reduce((a,b)=>a+b.items.length,0);
+  const days=db.lastBackup?Math.floor((Date.now()-db.lastBackup)/864e5):null;
+  $('bkInfo').textContent=db.lastBackup?`Last backup: ${dstr(db.lastBackup)}. Your claims are saved on this phone.`:'Your claims are saved on this phone. A backup copy keeps them safe if the phone is lost or changed.';
+  const show=n>=3&&(days===null||days>=3);
+  $('bk').classList.toggle('on',show);
+  $('bkMsg').textContent=days===null?'You have not saved a backup yet.':`Last backup was ${days} days ago.`;
+}
+async function backup(){
+  const data=JSON.stringify({app:'claims-tracker',v:1,saved:new Date().toISOString(),data:db});
+  const name=`claims-backup-${new Date().toISOString().slice(0,10)}.json`;
+  const done=()=>{db.lastBackup=Date.now();save();drawBackup()};
+  try{
+    const file=new File([data],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'Claims backup'});done();toast('Backup saved');return;
+    }
+  }catch(e){if(e&&e.name==='AbortError')return}
+  try{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;
+    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+    done();toast('Backup saved to Downloads');
+  }catch(e){toast('Could not save the backup')}
+}
+$('bkSave').onclick=backup;$('bkBtn').onclick=backup;
+$('bkFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    let o;try{o=JSON.parse(rd.result)}catch(err){toast('That is not a backup file');return}
+    const d=o&&o.app==='claims-tracker'?o.data:null;
+    if(!d||!Array.isArray(d.buyers)){toast('That is not a backup file');return}
+    $('bkInfo').innerHTML='';
+    const msg=document.createElement('span');msg.textContent=`Backup from ${o.saved?dstr(o.saved):'?'} with ${d.buyers.length} ladies. This replaces what is on the phone now. `;
+    const yes=document.createElement('button');yes.className='big';yes.type='button';yes.textContent='Yes, restore it';yes.style.marginTop='8px';
+    yes.onclick=()=>{
+      db.shop=d.shop||'';db.cur=d.cur||'$';db.payInfo=d.payInfo||'';db.buyers=d.buyers;
+      if(d.main){db.main=d.main;db.acc=d.acc||db.acc}if(d.logo)db.logo=d.logo;else delete db.logo;
+      db.lastBackup=Date.now();save();applyTheme();drawTheme();render();drawBackup();close('setSheet');toast('Claims restored');
+    };
+    $('bkInfo').append(msg,yes);
+  };
+  rd.readAsText(f);e.target.value='';
+});
+const _render=render;render=function(){_render();drawBackup()};
+// iPhone / iPad install help
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+let iosHidden=false;try{iosHidden=localStorage.getItem('claims_ios_hide')==='1'}catch(e){}
+if(isIOS&&!standalone&&!iosHidden)$('ios').classList.add('on');
+$('iosHide').onclick=()=>{$('ios').classList.remove('on');try{localStorage.setItem('claims_ios_hide','1')}catch(e){}};
+drawBackup();
+
+render();
+}
+</script>
+</body>
+</html>
