@@ -77,6 +77,11 @@ textarea{width:100%;font-size:16px;padding:12px;border:2px solid var(--line);bor
 .item .p{font-weight:600;white-space:nowrap}
 .del{border:0;background:transparent;color:var(--soft);width:44px;height:44px;border-radius:10px;font-size:15px}
 .del.arm{background:var(--cord);color:#fff;width:auto;padding:0 10px}
+.payl{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.payl .d{flex:1;color:var(--soft)}
+.payl .p{font-weight:600;color:var(--ok);white-space:nowrap}
+.oweline{display:flex;justify-content:space-between;font:600 20px Fredoka,sans-serif;padding:8px 0 2px;color:var(--cord)}
+.oweline.done{color:var(--ok)}
 .tot{display:flex;justify-content:space-between;font:600 24px Fredoka,sans-serif;padding:12px 0 4px}
 .btns{display:grid;gap:10px;margin-top:12px}
 .pays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -159,6 +164,7 @@ textarea{width:100%;font-size:16px;padding:12px;border:2px solid var(--line);bor
   <div class="ph"><div><h3 id="lName"></h3><div id="lBadge"></div></div><button class="x" data-close="ladySheet" aria-label="Close">×</button></div>
   <div id="lItems"></div>
   <div class="tot"><span>Total</span><span id="lTotal"></span></div>
+  <div id="lPays"></div>
   <form id="lAdd" class="g2" autocomplete="off" style="margin-top:6px">
     <input class="t" id="lWhat" placeholder="Add item">
     <input class="t" id="lPrice" inputmode="decimal" placeholder="Price">
@@ -173,13 +179,16 @@ textarea{width:100%;font-size:16px;padding:12px;border:2px solid var(--line);bor
 
 <!-- Checkout -->
 <div class="sheet" id="coSheet"><div class="pane">
-  <div class="ph"><div><h3>Check out</h3><div class="note">Send her this message, then mark it paid when the money arrives.</div></div><button class="x" data-close="coSheet" aria-label="Close">×</button></div>
+  <div class="ph"><div><h3>Check out</h3><div class="note">Send her this message. When money arrives, save the payment. She can pay a little at a time.</div></div><button class="x" data-close="coSheet" aria-label="Close">×</button></div>
   <div class="ticket" id="coText"></div>
   <div class="btns">
     <button class="ghost" id="coCopy">Copy message for WhatsApp</button>
-    <div id="coPayWrap"><div class="note" style="margin-bottom:6px">She paid with:</div>
+    <div id="coPayWrap">
+      <label class="f" for="coAmt" style="margin-top:0">How much did she pay? <span id="coOwe"></span></label>
+      <input class="t" id="coAmt" inputmode="decimal" placeholder="0.00" style="margin-bottom:10px">
+      <div class="note" style="margin-bottom:6px">How did she pay?</div>
       <div class="pays"><button data-pay="Cash">Cash</button><button data-pay="Transfer">Transfer</button><button data-pay="Other">Other</button></div></div>
-    <button class="ghost" id="coUnpay" style="display:none">Mark as not paid</button>
+    <button class="ghost" id="coUnpay" style="display:none">Undo her last payment</button>
   </div>
 </div></div>
 
@@ -234,6 +243,11 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const num=v=>{const n=parseFloat(String(v).replace(/[^0-9.,-]/g,'').replace(',','.'));return isNaN(n)?NaN:n};
 const money=n=>(db.cur||'$')+(Math.round(n*100)/100).toFixed(2);
 const tot=b=>b.items.reduce((a,i)=>a+i.price,0);
+const paidSum=b=>(b.payments||[]).reduce((a,p)=>a+p.amount,0);
+const bal=b=>Math.round((tot(b)-paidSum(b))*100)/100;
+function sync(b){if(!Array.isArray(b.payments))b.payments=[];b.paid=b.items.length>0&&bal(b)<=0.004;const last=b.payments[b.payments.length-1];b.method=b.paid&&last?last.method:''}
+function migrate(b){if(!Array.isArray(b.payments)){b.payments=[];if(b.paid&&b.items.length)b.payments.push({id:uid(),amount:tot(b),method:b.method||'',at:b.paidAt||Date.now()})}sync(b)}
+db.buyers.forEach(migrate);
 const find=name=>db.buyers.find(b=>b.name.trim().toLowerCase()===name.trim().toLowerCase());
 let current=null;
 
@@ -254,13 +268,14 @@ function confirmTap(btn,label,fn){
 
 function render(){
   $('shopName').firstChild.textContent=db.shop||'My Claims';
-  let all=0,paid=0;db.buyers.forEach(b=>{const t=tot(b);all+=t;if(b.paid)paid+=t});
-  $('tAll').textContent=money(all);$('tPaid').textContent=money(paid);$('tOwe').textContent=money(all-paid);
+  db.buyers.forEach(sync);
+  let all=0,paid=0,owe=0;db.buyers.forEach(b=>{const t=tot(b);all+=t;paid+=Math.min(paidSum(b),t);owe+=Math.max(bal(b),0)});
+  $('tAll').textContent=money(all);$('tPaid').textContent=money(paid);$('tOwe').textContent=money(owe);
   $('sub').textContent=db.buyers.length?`${db.buyers.length} lad${db.buyers.length>1?'ies':'y'} · ${db.buyers.reduce((a,b)=>a+b.items.length,0)} claims`:'Beads, charms & more';
   $('names').innerHTML=db.buyers.map(b=>`<option value="${esc(b.name)}">`).join('');
   const q=$('find').value.trim().toLowerCase();
   const list=db.buyers.filter(b=>!q||b.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
-  const row=b=>`<button class="lady${b.paid?' paid':''}" data-id="${b.id}"><span class="dot">${esc(b.name.trim().charAt(0).toUpperCase()||'?')}</span><span class="nm">${esc(b.name)}<span>${b.items.length} item${b.items.length===1?'':'s'}</span></span><span class="amt">${money(tot(b))}<span>${b.paid?'Paid'+(b.method?' · '+esc(b.method):''):'Owes'}</span></span></button>`;
+  const row=b=>`<button class="lady${b.paid?' paid':''}" data-id="${b.id}"><span class="dot">${esc(b.name.trim().charAt(0).toUpperCase()||'?')}</span><span class="nm">${esc(b.name)}<span>${b.items.length} item${b.items.length===1?'':'s'}</span></span><span class="amt">${money(tot(b))}<span>${b.paid?'Paid'+(b.method?' · '+esc(b.method):''):(paidSum(b)>0?'Owes '+money(bal(b)):'Owes')}</span></span></button>`;
   const owing=list.filter(b=>!b.paid),pd=list.filter(b=>b.paid);
   $('owing').innerHTML=owing.length?owing.map(row).join(''):`<div class="empty">${db.buyers.length?(q?'No one by that name.':'Everyone has paid!'):'No claims yet. Add the first one above.'}</div>`;
   $('paidTitle').style.display=pd.length?'':'none';
@@ -272,15 +287,15 @@ document.querySelector('main').addEventListener('click',e=>{const b=e.target.clo
 $('find').addEventListener('input',render);
 
 function addClaim(buyer,desc,price){
-  buyer.items.push({id:uid(),desc:desc.trim(),price});
-  if(buyer.paid){buyer.paid=false;buyer.method='';toast(`${buyer.name} had paid. New claim added, so she owes again.`)}
+  const was=buyer.paid;buyer.items.push({id:uid(),desc:desc.trim(),price});sync(buyer);
+  if(was)toast(`${buyer.name} had paid. New claim added, so she owes ${money(bal(buyer))}.`)
 }
 $('addForm').addEventListener('submit',e=>{
   e.preventDefault();
   const name=$('who').value.trim(),price=num($('price').value);
   if(!name){toast('Type her name first');$('who').focus();return}
   if(isNaN(price)){toast('Type the price');$('price').focus();return}
-  let b=find(name);if(!b){b={id:uid(),name,items:[],paid:false,method:''};db.buyers.push(b)}
+  let b=find(name);if(!b){b={id:uid(),name,items:[],payments:[],paid:false,method:''};db.buyers.push(b)}
   const wasPaid=b.paid;addClaim(b,$('what').value,price);
   $('what').value='';$('price').value='';$('who').value='';
   render();if(!wasPaid)toast(`Added to ${b.name}. Her total: ${money(tot(b))}`);
@@ -291,12 +306,19 @@ function openLady(id){current=db.buyers.find(b=>b.id===id);if(!current)return;dr
 function drawLady(){
   const b=current;
   $('lName').textContent=b.name;
-  $('lBadge').innerHTML=b.paid?`<span class="badge">Paid${b.method?' · '+esc(b.method):''}</span>`:'';
+  sync(b);
+  $('lBadge').innerHTML=b.paid?`<span class="badge">Paid in full${b.method?' · '+esc(b.method):''}</span>`:'';
   $('lItems').innerHTML=b.items.length?b.items.map((it,i)=>`<div class="item"><div class="d">${esc(it.desc||'Item '+(i+1))}</div><div class="p">${money(it.price)}</div><button class="del" data-del="${it.id}" aria-label="Remove item">✕</button></div>`).join(''):'<div class="empty">No claims yet.</div>';
   $('lTotal').textContent=money(tot(b));
+  const ps=b.payments;
+  $('lPays').innerHTML=ps.length?ps.map(p=>`<div class="payl"><div class="d">Paid ${esc(new Date(p.at).toLocaleDateString())}${p.method?' · '+esc(p.method):''}</div><div class="p">${money(p.amount)}</div><button class="del" data-delpay="${p.id}" aria-label="Remove payment">✕</button></div>`).join('')+(b.paid?`<div class="oweline done"><span>Paid in full</span><span>${money(0)}</span></div>`:`<div class="oweline"><span>Still owes</span><span>${money(bal(b))}</span></div>`):'';
+  $('lPays').querySelectorAll('[data-delpay]').forEach(btn=>btn.onclick=()=>{
+    if(!btn.classList.contains('arm')){btn.classList.add('arm');btn.textContent='Remove?';setTimeout(()=>{if(btn.isConnected){btn.classList.remove('arm');btn.textContent='✕'}},3000);return}
+    b.payments=b.payments.filter(x=>x.id!==btn.dataset.delpay);sync(b);drawLady();render();toast('Payment removed');
+  });
   $('lItems').querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{
     if(!btn.classList.contains('arm')){btn.classList.add('arm');btn.textContent='Remove?';setTimeout(()=>{if(btn.isConnected){btn.classList.remove('arm');btn.textContent='✕'}},3000);return}
-    b.items=b.items.filter(x=>x.id!==btn.dataset.del);drawLady();render();
+    b.items=b.items.filter(x=>x.id!==btn.dataset.del);sync(b);drawLady();render();
   });
 }
 $('lAdd').addEventListener('submit',e=>{
@@ -321,9 +343,13 @@ function message(b){
   let t=`Hi ${b.name}! Here are your claims`+(db.shop?` from ${db.shop}`:'')+':\n\n';
   t+=b.items.map((it,i)=>`- ${it.desc||'Item '+(i+1)}: ${money(it.price)}`).join('\n');
   t+=`\n\nTotal: ${money(tot(b))}`;
-  if(b.paid)t+='\nPaid. Thank you!';
-  else if(db.payInfo.trim())t+='\n\n'+db.payInfo.trim();
-  if(!b.paid)t+='\n\nThank you!';
+  const ps=paidSum(b);
+  if(b.paid)t+='\nPaid in full. Thank you!';
+  else{
+    if(ps>0)t+=`\nPaid so far: ${money(ps)}\nStill to pay: ${money(bal(b))}`;
+    if(db.payInfo.trim())t+='\n\n'+db.payInfo.trim();
+    t+='\n\nThank you!';
+  }
   return t;
 }
 $('checkoutBtn').onclick=()=>{
@@ -332,20 +358,28 @@ $('checkoutBtn').onclick=()=>{
 };
 function drawCheckout(){
   $('coText').textContent=message(current);
+  sync(current);
   $('coPayWrap').style.display=current.paid?'none':'';
-  $('coUnpay').style.display=current.paid?'':'none';
+  $('coUnpay').style.display=current.payments.length?'':'none';
+  $('coOwe').textContent=current.paid?'':`(she owes ${money(bal(current))})`;
+  $('coAmt').value=current.paid?'':bal(current).toFixed(2);
 }
 $('coCopy').onclick=()=>copy(message(current));
 document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
-  current.paid=true;current.method=b.dataset.pay;current.paidAt=Date.now();
-  render();drawLady();close('coSheet');close('ladySheet');toast(`${current.name} paid ${money(tot(current))}`);
+  const amt=Math.round(num($('coAmt').value)*100)/100,owes=bal(current);
+  if(isNaN(amt)||amt<=0){toast('Type how much she paid');$('coAmt').focus();return}
+  if(amt>owes+0.004){toast(`That is more than she owes (${money(owes)})`);$('coAmt').focus();return}
+  current.payments.push({id:uid(),amount:amt,method:b.dataset.pay,at:Date.now()});sync(current);
+  render();drawLady();
+  if(current.paid){close('coSheet');close('ladySheet');toast(`${current.name} paid in full`)}
+  else{drawCheckout();toast(`Saved ${money(amt)}. She still owes ${money(bal(current))}`)}
 });
-$('coUnpay').onclick=()=>{current.paid=false;current.method='';render();drawLady();drawCheckout()};
+$('coUnpay').onclick=()=>{current.payments.pop();sync(current);render();drawLady();drawCheckout();toast('Last payment removed')};
 
 $('copyAll').onclick=()=>{
   const ow=db.buyers.filter(b=>!b.paid&&b.items.length).sort((a,b)=>a.name.localeCompare(b.name));
   if(!ow.length){toast('Nobody owes anything');return}
-  copy(`Still owed${db.shop?' – '+db.shop:''}:\n`+ow.map(b=>`${b.name}: ${money(tot(b))}`).join('\n')+`\n\nTotal: ${money(ow.reduce((a,b)=>a+tot(b),0))}`);
+  copy(`Still owed${db.shop?' – '+db.shop:''}:\n`+ow.map(b=>`${b.name}: ${money(bal(b))}`+(paidSum(b)>0?` (paid ${money(paidSum(b))} of ${money(tot(b))})`:'')).join('\n')+`\n\nTotal: ${money(ow.reduce((a,b)=>a+bal(b),0))}`);
 };
 
 $('setBtn').onclick=()=>{$('sShop').value=db.shop;$('sCur').value=db.cur;$('sPay').value=db.payInfo;open('setSheet')};
@@ -447,7 +481,7 @@ $('bkFile').addEventListener('change',e=>{
     const msg=document.createElement('span');msg.textContent=`Backup from ${o.saved?dstr(o.saved):'?'} with ${d.buyers.length} ladies. This replaces what is on the phone now. `;
     const yes=document.createElement('button');yes.className='big';yes.type='button';yes.textContent='Yes, restore it';yes.style.marginTop='8px';
     yes.onclick=()=>{
-      db.shop=d.shop||'';db.cur=d.cur||'$';db.payInfo=d.payInfo||'';db.buyers=d.buyers;
+      db.shop=d.shop||'';db.cur=d.cur||'$';db.payInfo=d.payInfo||'';db.buyers=d.buyers;db.buyers.forEach(migrate);
       if(d.main){db.main=d.main;db.acc=d.acc||db.acc}if(d.logo)db.logo=d.logo;else delete db.logo;
       db.lastBackup=Date.now();save();applyTheme();drawTheme();render();drawBackup();close('setSheet');toast('Claims restored');
     };
